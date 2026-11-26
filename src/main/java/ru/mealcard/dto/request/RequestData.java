@@ -15,9 +15,9 @@ public class RequestData {
 
     @NotBlank(message = "requestId не может быть пустым")
     @JsonProperty("requestId")
-    private String requestid;
+    private String requestId;
 
     @NotEmpty(message = "Список account не может быть пустым")
     @JsonProperty("account")
-    private List<String> account;
+    private List<String> accounts;
 }

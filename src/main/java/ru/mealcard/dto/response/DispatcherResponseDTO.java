@@ -4,7 +4,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 
 @Data
-public class DispatcherResponse {
+public class DispatcherResponseDTO {
     @JsonProperty("requestId")
     private String requestId;
 

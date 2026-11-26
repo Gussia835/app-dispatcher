@@ -13,15 +13,13 @@ public class TransRepository implements PanacheRepository<DispatcherTransEntity>
 
     // начальная  запись в логе транзакций
     @Transactional
-    public void saveStart(DispatcherTransEntity trans) {
-        trans.setInsTs(LocalDateTime.now());
-        trans.setStatus(Constants.STATUS_PROGRESS);
+    public void save(DispatcherTransEntity trans) {
         trans.persist();
     }
 
     // Обновляет существующую запись в логе результатом обработки
     @Transactional
-    public void saveResult(DispatcherTransEntity trans, String status, String code, String desc, String respData) {
+    public void updateResult(DispatcherTransEntity trans, String status, String code, String desc, String respData) {
         trans.setStatus(status);
         trans.setRespCode(code);
         trans.setRespDesc(desc);

@@ -8,17 +8,15 @@ import ru.mealcard.utils.Constants;
 
 import java.util.List;
 
-import static io.quarkus.hibernate.orm.panache.PanacheEntityBase.list;
-
 @ApplicationScoped
 public class AccoutRefRepository implements PanacheRepository<AccountRefDbInfoEntity> {
 
     // Ищет активные счета к базам данных.
     public List<AccountRefDbInfoEntity> findActiveByAccounts(List<String> accounts) {
-        return AccountRefDbInfoEntity.list(
+        return find(
                 "account in ?1 and status = ?2",
                     Sort.by("account"),
                     accounts,
-                    Constants.DB_STATUS_ACTIVE);
+                    Constants.DB_STATUS_ACTIVE).list();
     }
 }

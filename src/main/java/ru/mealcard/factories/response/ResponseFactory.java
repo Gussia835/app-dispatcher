@@ -2,7 +2,7 @@ package ru.mealcard.factories.response;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import ru.mealcard.dto.response.DatasourceGroup;
-import ru.mealcard.dto.response.DispatcherResponse;
+import ru.mealcard.dto.response.DispatcherResponseDTO;
 import ru.mealcard.dto.response.ErrorDetails;
 import ru.mealcard.dto.response.ResponseData;
 import ru.mealcard.utils.Constants;
@@ -12,11 +12,11 @@ import java.util.List;
 @ApplicationScoped
 public class ResponseFactory {
 
-    public DispatcherResponse success(String requestId, List<DatasourceGroup> groups) {
+    public DispatcherResponseDTO success(String requestId, List<DatasourceGroup> groups) {
         ResponseData data = new ResponseData();
         data.setDatasource(groups);
 
-        DispatcherResponse response = new DispatcherResponse();
+        DispatcherResponseDTO response = new DispatcherResponseDTO();
         response.setRequestId(requestId);
         response.setSystemId(Constants.SYSTEM_ID_DISPATCHER);
         response.setStatus(Constants.STATUS_SUCCESS);
@@ -24,12 +24,12 @@ public class ResponseFactory {
         return response;
     }
 
-    public DispatcherResponse error(String requestId, String code, String message) {
+    public DispatcherResponseDTO error(String requestId, String code, String message) {
         ErrorDetails details = new ErrorDetails();
         details.setCode(code);
         details.setMessage(message);
 
-        DispatcherResponse response = new DispatcherResponse();
+        DispatcherResponseDTO response = new DispatcherResponseDTO();
         response.setRequestId(requestId);
         response.setSystemId(Constants.SYSTEM_ID_DISPATCHER);
         response.setStatus(Constants.STATUS_ERROR);

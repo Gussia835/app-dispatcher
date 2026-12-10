@@ -8,17 +8,19 @@ import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 import ru.mealcard.dao.DispatcherDao;
 import ru.mealcard.dto.request.DispatcherRequestDTO;
+import ru.mealcard.dto.request.account.RegisterAccountRequestDto;
+import ru.mealcard.dto.response.account.CheckStatusResponseDTO;
 import ru.mealcard.dto.response.DatasourceGroup;
 import ru.mealcard.dto.response.DispatcherResponseDTO;
+import ru.mealcard.dto.response.account.RegisterAccountResponseDTO;
 import ru.mealcard.factories.response.ResponseFactory;
 import ru.mealcard.models.AccountRefDbInfoEntity;
-import ru.mealcard.models.DispatcherTransEntity;
-import ru.mealcard.repository.AccoutRefRepository;
 import ru.mealcard.utils.Constants;
 import ru.mealcard.utils.JsonConverterUtil;
 
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @ApplicationScoped
@@ -30,13 +32,13 @@ public class DispatcherService {
     private ValidatorService validatorService;
 
     @Inject
-    private AccoutRefRepository accountRefRepository;
-
-    @Inject
     private JsonConverterUtil jsonConverterUtil;
 
     @Inject
     private ResponseFactory responseFactory;
+
+    @Inject
+    private BatchProcessorService batchProcessor;
 
     @Transactional
     public DispatcherResponseDTO process(DispatcherRequestDTO request, String authHeader) {
@@ -49,10 +51,7 @@ public class DispatcherService {
         }
 
         String jsonRequest = jsonConverterUtil.toJson(request);
-
-        DispatcherTransEntity trans = dispatcherDao.saveTrans(requestId,
-                systemId,
-                jsonRequest);
+        var trans = dispatcherDao.saveTrans(requestId, systemId, jsonRequest);
 
         try {
             validatorService.validate(authHeader);
@@ -66,7 +65,6 @@ public class DispatcherService {
                 );
             }
 
-            // Группироватьт по ds
             List<DatasourceGroup> groupedData = groupByJdbcUrl(accountsEntity);
             DispatcherResponseDTO successResponse = responseFactory.success(requestId, groupedData);
 
@@ -76,57 +74,75 @@ public class DispatcherService {
                     Constants.MSG_OK,
                     jsonConverterUtil.toJson(successResponse));
 
-
             return successResponse;
 
         } catch (WebApplicationException e) {
             Log.errorf(e, "Critical error processing request %s", requestId);
-
             int status = e.getResponse().getStatus();
-            DispatcherResponseDTO errorResponse = responseFactory.error(requestId,
-                                                        String.valueOf(status),
-                                                                     e.getMessage());
-            dispatcherDao.updateTrans(trans,
-                                Constants.STATUS_ERROR,
-                                String.valueOf(status),
-                                e.getMessage(),
-                                jsonConverterUtil.toJson(errorResponse));
+            DispatcherResponseDTO errorResponse = responseFactory.error(requestId, String.valueOf(status), e.getMessage());
+            dispatcherDao.updateTrans(trans, Constants.STATUS_ERROR, String.valueOf(status), e.getMessage(), jsonConverterUtil.toJson(errorResponse));
             throw e;
 
         } catch (Exception e) {
             Log.errorf(e, "Critical error processing request %s", requestId);
-            DispatcherResponseDTO errorResp = responseFactory.error(requestId,
-                                                Constants.CODE_STATUS_INTERNAL_500,
-                                                Constants.MSG_INTERNAL_ERROR);
-            dispatcherDao.updateTrans(trans,
-                                        Constants.STATUS_ERROR,
-                                        Constants.CODE_STATUS_INTERNAL_500,
-                                        e.getMessage(),
-                                        jsonConverterUtil.toJson(errorResp));
+            DispatcherResponseDTO errorResp = responseFactory.error(requestId, Constants.CODE_STATUS_INTERNAL_500, Constants.MSG_INTERNAL_ERROR);
+            dispatcherDao.updateTrans(trans, Constants.STATUS_ERROR, Constants.CODE_STATUS_INTERNAL_500, e.getMessage(), jsonConverterUtil.toJson(errorResp));
             throw e;
         }
+    }
 
+    @Transactional
+    public RegisterAccountResponseDTO registerAccount(RegisterAccountRequestDto request) {
+        UUID batchUuid;
+        try {
+            batchUuid = UUID.fromString(request.getBatchUuid());
+        } catch (IllegalArgumentException e) {
+            throw new WebApplicationException("Invalid batchUuid", Response.Status.BAD_REQUEST);
+        }
+
+        if (dispatcherDao.existsByBatchUuid(batchUuid)) {
+            throw new WebApplicationException(
+                    Constants.MSG_BATCH_DUPLICATE,
+                    Response.Status.CONFLICT
+            );
+        }
+
+        String reqData = jsonConverterUtil.toJson(request);
+        dispatcherDao.saveBatchTrans(batchUuid, request.getSourceSystem(), reqData);
+
+        batchProcessor.processBatch(batchUuid, request);
+
+        return new RegisterAccountResponseDTO(batchUuid.toString(), "ACCEPTED");
+    }
+
+    public CheckStatusResponseDTO checkStatus(String uuidStr) {
+        UUID uuid;
+        try {
+            uuid = UUID.fromString(uuidStr);
+        } catch (IllegalArgumentException e) {
+            throw new WebApplicationException("Invalid uuid", Response.Status.BAD_REQUEST);
+        }
+
+        return dispatcherDao.findByBatchUuid(uuid)
+                .map(t -> new CheckStatusResponseDTO(uuid.toString(), t.getStatus(), t.getRespDesc()))
+                .orElseThrow(() -> new WebApplicationException("Batch not found", Response.Status.NOT_FOUND));
     }
 
     private List<DatasourceGroup> groupByJdbcUrl(List<AccountRefDbInfoEntity> accounts) {
         Map<String, List<String>> grouped = accounts.stream()
-                                            .collect(Collectors.groupingBy(
-                                                    entity -> (entity.getJdbcUrl() != null
-                                                            && !entity.getJdbcUrl().trim().isEmpty()
-                                                            ? entity.getJdbcUrl() : Constants.JDBC_URL_NOT_FOUND),
-                                                            Collectors.mapping(AccountRefDbInfoEntity::getAccount, Collectors.toList())
-                                                                ));
+                .collect(Collectors.groupingBy(
+                        entity -> (entity.getJdbcUrl() != null && !entity.getJdbcUrl().trim().isEmpty()
+                                ? entity.getJdbcUrl() : Constants.JDBC_URL_NOT_FOUND),
+                        Collectors.mapping(AccountRefDbInfoEntity::getAccount, Collectors.toList())
+                ));
 
-        return grouped.entrySet()
-                    .stream()
-                    .map(entry -> {
-                        DatasourceGroup group = new DatasourceGroup();
-                        group.setJdbcUrl(entry.getKey());
-                        group.setAccount(entry.getValue());
-
-                        return group;
-                    })
+        return grouped.entrySet().stream()
+                .map(entry -> {
+                    DatasourceGroup group = new DatasourceGroup();
+                    group.setJdbcUrl(entry.getKey());
+                    group.setAccount(entry.getValue());
+                    return group;
+                })
                 .collect(Collectors.toList());
     }
-
 }

@@ -7,6 +7,8 @@ import ru.mealcard.models.DispatcherTransEntity;
 import ru.mealcard.utils.Constants;
 
 import java.time.LocalDateTime;
+import java.util.Optional;
+import java.util.UUID;
 
 @ApplicationScoped
 public class TransRepository implements PanacheRepository<DispatcherTransEntity> {
@@ -25,6 +27,22 @@ public class TransRepository implements PanacheRepository<DispatcherTransEntity>
         trans.setRespDesc(desc);
         trans.setRespData(respData);
         trans.setUpdTs(LocalDateTime.now());
+    }
+
+    @Transactional
+    public void updateStatus(DispatcherTransEntity trans, String status, String code, String desc) {
+        trans.setStatus(status);
+        trans.setRespCode(code);
+        trans.setRespDesc(desc);
+        trans.setUpdTs(LocalDateTime.now());
+    }
+
+    public Optional<DispatcherTransEntity> findById(UUID id) {
+        return find("id", id).firstResultOptional();
+    }
+
+    public boolean existsById(UUID id) {
+        return count("id", id) > 0;
     }
 
 }

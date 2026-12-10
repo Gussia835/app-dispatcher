@@ -2,7 +2,9 @@ package ru.mealcard.utils;
 
 public class Constants {
 
-    public static final String STATUS_PROGRESS = "PROGRESS";
+    public static final String STATUS_PROGRESS = "IN_PROGRESS";
+    public static final String STATUS_COMPLETED = "COMPLETED";
+    public static final String STATUS_FAILED = "FAILED";
     public static final String STATUS_SUCCESS = "SUCCESS";
     public static final String STATUS_ERROR = "ERROR";
 
@@ -17,9 +19,11 @@ public class Constants {
 
     public static final String CODE_STATUS_OK_200 = "200";
     public static final String CODE_STATUS_INTERNAL_500 = "500";
+    public static final String CODE_STATUS_CONFLICT_409 = "409";
 
     public static final String MSG_OK = "OK";
     public static final String MSG_INTERNAL_ERROR = "Internal server error";
+    public static final String MSG_BATCH_DUPLICATE = "Batch already processed";
 
     public static final String AUTH_SCHEME_BASIC = "Basic ";
 }

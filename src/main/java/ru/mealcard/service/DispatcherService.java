@@ -1,5 +1,6 @@
 package ru.mealcard.service;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -40,6 +41,9 @@ public class DispatcherService {
     @Inject
     private BatchProcessorService batchProcessor;
 
+    @Inject
+    private MeterRegistry meterRegistry;
+
     @Transactional
     public DispatcherResponseDTO process(DispatcherRequestDTO request, String authHeader) {
         String requestId = request.getData().getRequestId();
@@ -73,11 +77,13 @@ public class DispatcherService {
                     Constants.CODE_STATUS_OK_200,
                     Constants.MSG_OK,
                     jsonConverterUtil.toJson(successResponse));
+            meterRegistry.counter("itone_dispatcher_routes_total", "found", "true").increment();
 
             return successResponse;
 
         } catch (WebApplicationException e) {
             Log.errorf(e, "Critical error processing request %s", requestId);
+            meterRegistry.counter("itone_dispatcher_routes_total", "found", "false").increment();
             int status = e.getResponse().getStatus();
             DispatcherResponseDTO errorResponse = responseFactory.error(requestId, String.valueOf(status), e.getMessage());
             dispatcherDao.updateTrans(trans, Constants.STATUS_ERROR, String.valueOf(status), e.getMessage(), jsonConverterUtil.toJson(errorResponse));
@@ -85,6 +91,7 @@ public class DispatcherService {
 
         } catch (Exception e) {
             Log.errorf(e, "Critical error processing request %s", requestId);
+            meterRegistry.counter("itone_dispatcher_routes_total", "found", "false").increment();
             DispatcherResponseDTO errorResp = responseFactory.error(requestId, Constants.CODE_STATUS_INTERNAL_500, Constants.MSG_INTERNAL_ERROR);
             dispatcherDao.updateTrans(trans, Constants.STATUS_ERROR, Constants.CODE_STATUS_INTERNAL_500, e.getMessage(), jsonConverterUtil.toJson(errorResp));
             throw e;
@@ -101,6 +108,7 @@ public class DispatcherService {
         }
 
         if (dispatcherDao.existsByBatchUuid(batchUuid)) {
+            meterRegistry.counter("itone_dispatcher_registrations_total", "result", "duplicate").increment();
             throw new WebApplicationException(
                     Constants.MSG_BATCH_DUPLICATE,
                     Response.Status.CONFLICT
@@ -110,6 +118,7 @@ public class DispatcherService {
         String reqData = jsonConverterUtil.toJson(request);
         dispatcherDao.saveBatchTrans(batchUuid, request.getSourceSystem(), reqData);
 
+        meterRegistry.counter("itone_dispatcher_registrations_total", "result", "accepted").increment();
         batchProcessor.processBatch(batchUuid, request);
 
         return new RegisterAccountResponseDTO(batchUuid.toString(), "ACCEPTED");

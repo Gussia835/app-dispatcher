@@ -9,10 +9,17 @@ RUN sed -i 's/\r$//' ./gradlew && chmod +x ./gradlew
 RUN chown -R 1001:0 /project && chmod +x ./gradlew
 
 USER 1001
+
+ENV GRADLE_OPTS="-Dorg.gradle.internal.http.connectionTimeout=300000 -Dorg.gradle.internal.http.socketTimeout=300000"
+
 RUN ./gradlew build --no-daemon \
+    --max-workers=2 \
+    -Dorg.gradle.internal.http.connectionTimeout=120000 \
+    -Dorg.gradle.internal.http.socketTimeout=120000 \
     -Dquarkus.native.enabled=true \
     -Dquarkus.package.jar.enabled=false \
     -x test -x integrationTest
+
 
 FROM registry.access.redhat.com/ubi10/ubi-minimal:latest
 

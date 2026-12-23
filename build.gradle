@@ -48,6 +48,8 @@ dependencies {
     implementation 'io.quarkus:quarkus-smallrye-context-propagation'
     implementation 'io.quarkus:quarkus-smallrye-fault-tolerance'
     implementation 'io.quarkus:quarkus-micrometer-registry-prometheus'
+    // Трейсинг OpenTelemetry (OTLP -> Grafana Tempo)
+    implementation 'io.quarkus:quarkus-opentelemetry'
 
     testImplementation 'io.quarkus:quarkus-junit5'
     testImplementation 'io.rest-assured:rest-assured'
